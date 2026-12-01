@@ -1,0 +1,6 @@
+{
+  "name": "ClipFetch",
+  "description": "Fast, local YouTube video and audio downloader powered by yt-dlp and ffmpeg.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

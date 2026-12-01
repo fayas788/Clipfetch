@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Default theme: Ember (Warm Terracotta + Sand + Forest) */
+:root,
+:root[data-theme="ember"] {
+  --brand: #C8430A;
+  --brand-deep: #A53507;
+  --brand-text: #C8430A;
+  --brand-tint: rgba(200, 67, 10, 0.12);
+  --peach: #FDF1E8;
+  --ink: #1C1917;
+  --muted: #57534E;
+  --surface: #FFFFFF;
+  --bg: #FCF9F6;
+  --line: #ECE0D6;
+  --video: #C8430A;
+  --video-tint: rgba(200, 67, 10, 0.12);
+  --audio: #15803D;
+  --audio-tint: rgba(21, 128, 61, 0.12);
+  --footer-bg: #1C1917;
+  --glow-primary: rgba(200, 67, 10, 0.16);
+  --glow-secondary: rgba(234, 88, 12, 0.10);
+  --card-shadow: 0 10px 30px rgba(28, 25, 23, 0.07);
+}
+
+:root[data-theme="ember"].dark {
+  --brand: #C8430A;
+  --brand-deep: #A53507;
+  --brand-text: #FB923C;
+  --brand-tint: rgba(251, 146, 60, 0.16);
+  --peach: #231915;
+  --ink: #F5F5F4;
+  --muted: #A8A29E;
+  --surface: #1A1614;
+  --bg: #100D0C;
+  --line: #2E2622;
+  --video: #C8430A;
+  --video-tint: rgba(251, 146, 60, 0.16);
+  --audio: #16A34A;
+  --audio-tint: rgba(34, 197, 94, 0.16);
+  --footer-bg: #0A0807;
+  --glow-primary: rgba(234, 88, 12, 0.20);
+  --glow-secondary: rgba(34, 197, 94, 0.10);
+  --card-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Theme 2: Ocean (Cobalt + Slate + Teal) */
+:root[data-theme="ocean"] {
+  --brand: #2563EB;
+  --brand-deep: #1D4ED8;
+  --brand-text: #2563EB;
+  --brand-tint: rgba(37, 99, 235, 0.12);
+  --peach: #EDF3FF;
+  --ink: #0F172A;
+  --muted: #475569;
+  --surface: #FFFFFF;
+  --bg: #F8FAFC;
+  --line: #DCE5F2;
+  --video: #2563EB;
+  --video-tint: rgba(37, 99, 235, 0.12);
+  --audio: #0F766E;
+  --audio-tint: rgba(15, 118, 110, 0.12);
+  --footer-bg: #0F172A;
+  --glow-primary: rgba(37, 99, 235, 0.16);
+  --glow-secondary: rgba(15, 118, 110, 0.08);
+  --card-shadow: 0 10px 30px rgba(15, 23, 42, 0.07);
+}
+
+:root[data-theme="ocean"].dark {
+  --brand: #2563EB;
+  --brand-deep: #1D4ED8;
+  --brand-text: #60A5FA;
+  --brand-tint: rgba(59, 130, 246, 0.16);
+  --peach: #121D33;
+  --ink: #F1F5F9;
+  --muted: #94A3B8;
+  --surface: #111827;
+  --bg: #090E1A;
+  --line: #1E293B;
+  --video: #2563EB;
+  --video-tint: rgba(59, 130, 246, 0.16);
+  --audio: #0D9488;
+  --audio-tint: rgba(20, 184, 166, 0.16);
+  --footer-bg: #060A14;
+  --glow-primary: rgba(59, 130, 246, 0.18);
+  --glow-secondary: rgba(20, 184, 166, 0.10);
+  --card-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
+}
+
+/* Theme 3: Pine (Deep Teal + Mint Mist + Warm Amber) */
+:root[data-theme="pine"] {
+  --brand: #0F766E;
+  --brand-deep: #115E59;
+  --brand-text: #0F766E;
+  --brand-tint: rgba(15, 118, 110, 0.12);
+  --peach: #ECFDF8;
+  --ink: #0B1F1D;
+  --muted: #47605C;
+  --surface: #FFFFFF;
+  --bg: #F6FBF9;
+  --line: #D5E8E2;
+  --video: #0F766E;
+  --video-tint: rgba(15, 118, 110, 0.12);
+  --audio: #B45309;
+  --audio-tint: rgba(180, 83, 9, 0.12);
+  --footer-bg: #072724;
+  --glow-primary: rgba(15, 118, 110, 0.15);
+  --glow-secondary: rgba(180, 83, 9, 0.08);
+  --card-shadow: 0 10px 30px rgba(7, 39, 36, 0.07);
+}
+
+:root[data-theme="pine"].dark {
+  --brand: #0F766E;
+  --brand-deep: #115E59;
+  --brand-text: #2DD4BF;
+  --brand-tint: rgba(45, 212, 191, 0.16);
+  --peach: #0E2421;
+  --ink: #ECFEFA;
+  --muted: #93B5B0;
+  --surface: #0D1C1A;
+  --bg: #071210;
+  --line: #19322E;
+  --video: #0F766E;
+  --video-tint: rgba(45, 212, 191, 0.16);
+  --audio: #D97706;
+  --audio-tint: rgba(245, 158, 11, 0.16);
+  --footer-bg: #040D0B;
+  --glow-primary: rgba(20, 184, 166, 0.18);
+  --glow-secondary: rgba(245, 158, 11, 0.10);
+  --card-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+html,
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  background-color: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  transition: background-color 0.28s ease, color 0.22s ease;
+}
+
+header,
+section,
+footer,
+.card-elevated {
+  transition: background-color 0.28s ease, border-color 0.25s ease, color 0.2s ease, box-shadow 0.28s ease;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-elevated {
+  background-color: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
