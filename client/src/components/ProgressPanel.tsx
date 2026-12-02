@@ -1,10 +1,12 @@
 import { CheckCircle2, Download, XCircle } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { buildApiUrl } from '../lib/api';
 import type { JobProgressPayload } from '../types/media';
 
 interface ProgressPanelProps {
   job: JobProgressPayload;
   title: string;
+  apiBaseUrl?: string;
   embedded?: boolean;
   onCancel: () => void;
   onReset: () => void;
@@ -15,6 +17,7 @@ const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 export function ProgressPanel({
   job,
   title,
+  apiBaseUrl = '',
   embedded = false,
   onCancel,
   onReset,
@@ -22,7 +25,7 @@ export function ProgressPanel({
   const isCompleted = job.status === 'completed';
   const isError = job.status === 'error';
   const isActive = job.status === 'queued' || job.status === 'running';
-  const fileUrl = `/api/file/${job.jobId}`;
+  const fileUrl = buildApiUrl(`/api/file/${job.jobId}`, apiBaseUrl);
   const shouldReduceMotion = useReducedMotion();
 
   return (

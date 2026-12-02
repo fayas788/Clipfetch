@@ -99,4 +99,18 @@ describe('POST /api/info integration', () => {
     expect(res.body.error).toContain('YouTube');
     expect(mockExecutor).not.toHaveBeenCalled();
   });
+
+  it('responds to CORS and private network preflight requests on /api', async () => {
+    const app = createApp();
+    const res = await request(app)
+      .options('/api/health')
+      .set('Origin', 'https://clipfetch.vercel.app')
+      .set('Access-Control-Request-Private-Network', 'true');
+
+    expect(res.status).toBe(204);
+    expect(res.headers['access-control-allow-origin']).toBe(
+      'https://clipfetch.vercel.app'
+    );
+    expect(res.headers['access-control-allow-private-network']).toBe('true');
+  });
 });

@@ -8,11 +8,47 @@ export interface AppOptions {
   serveClientDist?: boolean;
 }
 
+function resolveAllowedOrigin(originHeader: string | undefined): string | null {
+  const configured = process.env.CORS_ORIGIN?.trim();
+  if (!configured || configured === '*') {
+    return originHeader || '*';
+  }
+  if (!originHeader) return null;
+  const allowed = configured
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return allowed.includes(originHeader) ? originHeader : null;
+}
+
 export function createApp(options: AppOptions = {}): Express {
   const app = express();
 
   app.disable('x-powered-by');
   app.use(express.json({ limit: '32kb' }));
+
+  app.use('/api', (req, res, next) => {
+    const originHeader = req.headers.origin;
+    const allowedOrigin = resolveAllowedOrigin(originHeader);
+    if (allowedOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      if (originHeader) {
+        res.setHeader('Vary', 'Origin');
+      }
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      if (req.headers['access-control-request-private-network'] === 'true') {
+        res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      }
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+
+    next();
+  });
 
   app.use('/api', createApiRouter(options.apiDeps));
 

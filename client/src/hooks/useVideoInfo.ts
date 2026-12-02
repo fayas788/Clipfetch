@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { buildApiUrl } from '../lib/api';
 import { parseYouTubeUrlClient } from '../lib/url';
 import type { MediaInfo } from '../types/media';
 
@@ -9,7 +10,8 @@ const infoCache = new Map<string, MediaInfo>();
 export function useVideoInfo(
   urlInput: string,
   mode: FetchMode = 'auto',
-  onResolved?: (info: MediaInfo) => void
+  onResolved?: (info: MediaInfo) => void,
+  apiBaseUrl = ''
 ) {
   const [info, setInfo] = useState<MediaInfo | null>(null);
   const [loading, setLoading] = useState(false);
@@ -45,7 +47,7 @@ export function useVideoInfo(
         return;
       }
 
-      const cacheKey = `${parsed.normalizedUrl}::${requestedMode}`;
+      const cacheKey = `${apiBaseUrl}::${parsed.normalizedUrl}::${requestedMode}`;
       const cached = infoCache.get(cacheKey);
       if (cached) {
         setError(null);
@@ -72,7 +74,7 @@ export function useVideoInfo(
       setError(null);
 
       try {
-        const response = await fetch('/api/info', {
+        const response = await fetch(buildApiUrl('/api/info', apiBaseUrl), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -107,7 +109,7 @@ export function useVideoInfo(
         }
       }
     },
-    []
+    [apiBaseUrl]
   );
 
   // Debounce auto-detection by 300ms when the user types or edits the URL

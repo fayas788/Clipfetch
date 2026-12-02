@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RefreshCw, Server } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { FooterBand } from './components/FooterBand';
 import { HeroSection } from './components/HeroSection';
@@ -8,10 +9,12 @@ import { ProgressPanel } from './components/ProgressPanel';
 import { RecentDownloadsSection } from './components/RecentDownloadsSection';
 import { SystemCheckBanner } from './components/SystemCheckBanner';
 import { Toast } from './components/Toast';
-import { TopBar } from './components/TopBar';
+import { type ServerConnectionState, TopBar } from './components/TopBar';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { useRecentDownloads } from './hooks/useRecentDownloads';
 import { useTheme } from './hooks/useTheme';
 import { type FetchMode, useVideoInfo } from './hooks/useVideoInfo';
+import { buildApiUrl, getApiBaseUrl, saveApiBaseUrl } from './lib/api';
 import type {
   AudioPresetId,
   JobProgressPayload,
@@ -23,8 +26,12 @@ import type {
 
 export function App() {
   const { mode, resolvedTheme, palette, setMode, setPalette } = useTheme();
+  const { canInstall, promptInstall } = usePwaInstall();
   const shouldReduceMotion = useReducedMotion();
 
+  const [apiBaseUrl, setApiBaseUrl] = useState<string>(() => getApiBaseUrl());
+  const [serverState, setServerState] =
+    useState<ServerConnectionState>('checking');
   const [health, setHealth] = useState<SystemHealth | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
 
@@ -67,42 +74,86 @@ export function App() {
     }, 2600);
   }, []);
 
-  const checkHealth = useCallback(async () => {
-    setCheckingHealth(true);
-    try {
-      const res = await fetch('/api/health');
-      if (res.ok) {
-        const data = (await res.json()) as SystemHealth;
-        setHealth(data);
+  const checkHealth = useCallback(
+    async (targetBaseUrl = apiBaseUrl) => {
+      setCheckingHealth(true);
+      setServerState('checking');
+      try {
+        const res = await fetch(buildApiUrl('/api/health', targetBaseUrl));
+        const contentType = res.headers.get('content-type') ?? '';
+        if (res.ok && contentType.includes('application/json')) {
+          const data = (await res.json()) as SystemHealth;
+          setHealth(data);
+          setServerState('connected');
+          return;
+        }
+        setHealth(null);
+        setServerState('unreachable');
+      } catch {
+        setHealth(null);
+        setServerState('unreachable');
+      } finally {
+        setCheckingHealth(false);
       }
-    } catch {
-      // ignore transient startup check errors
-    } finally {
-      setCheckingHealth(false);
-    }
-  }, []);
+    },
+    [apiBaseUrl]
+  );
 
   useEffect(() => {
     let active = true;
-    fetch('/api/health')
-      .then((res) => (res.ok ? (res.json() as Promise<SystemHealth>) : null))
+    fetch(buildApiUrl('/api/health', apiBaseUrl))
+      .then(async (res) => {
+        const contentType = res.headers.get('content-type') ?? '';
+        if (res.ok && contentType.includes('application/json')) {
+          return (await res.json()) as SystemHealth;
+        }
+        return null;
+      })
       .then((data) => {
-        if (active && data) {
+        if (!active) return;
+        if (data) {
           setHealth(data);
+          setServerState('connected');
+        } else {
+          setHealth(null);
+          setServerState('unreachable');
         }
       })
       .catch(() => {
-        // ignore startup check network failure
+        if (!active) return;
+        setHealth(null);
+        setServerState('unreachable');
       });
 
     return () => {
       active = false;
+    };
+  }, [apiBaseUrl]);
+
+  useEffect(() => {
+    return () => {
       eventSourceRef.current?.close();
       if (toastTimerRef.current) {
         window.clearTimeout(toastTimerRef.current);
       }
     };
   }, []);
+
+  const handleSaveApiBaseUrl = useCallback(
+    (nextUrl: string) => {
+      const saved = saveApiBaseUrl(nextUrl);
+      if (saved === null) return;
+      if (saved === apiBaseUrl) {
+        void checkHealth(saved);
+      } else {
+        setApiBaseUrl(saved);
+      }
+      showToast(
+        saved ? `Server set to ${saved}` : 'Using same-origin server API'
+      );
+    },
+    [apiBaseUrl, checkHealth, showToast]
+  );
 
   const handleInfoResolved = useCallback((resolvedInfo: MediaInfo) => {
     const preferred1080 = resolvedInfo.videoQualities.find(
@@ -128,12 +179,12 @@ export function App() {
     preloadedThumb,
     triggerImmediateFetch,
     resetInfo,
-  } = useVideoInfo(urlInput, fetchMode, handleInfoResolved);
+  } = useVideoInfo(urlInput, fetchMode, handleInfoResolved, apiBaseUrl);
 
   const triggerBrowserDownload = useCallback(
     (jobId: string, filename?: string) => {
       const anchor = document.createElement('a');
-      anchor.href = `/api/file/${jobId}`;
+      anchor.href = buildApiUrl(`/api/file/${jobId}`, apiBaseUrl);
       if (filename) {
         anchor.download = filename;
       }
@@ -143,7 +194,7 @@ export function App() {
       anchor.click();
       document.body.removeChild(anchor);
     },
-    []
+    [apiBaseUrl]
   );
 
   const handleChangeUrl = useCallback(
@@ -222,7 +273,7 @@ export function App() {
 
     setStartingJob(true);
     try {
-      const response = await fetch('/api/jobs', {
+      const response = await fetch(buildApiUrl('/api/jobs', apiBaseUrl), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody),
@@ -255,7 +306,9 @@ export function App() {
       });
 
       eventSourceRef.current?.close();
-      const source = new EventSource(`/api/jobs/${jobId}/events`);
+      const source = new EventSource(
+        buildApiUrl(`/api/jobs/${jobId}/events`, apiBaseUrl)
+      );
       eventSourceRef.current = source;
 
       source.onmessage = (event) => {
@@ -316,6 +369,7 @@ export function App() {
       setStartingJob(false);
     }
   }, [
+    apiBaseUrl,
     info,
     startingJob,
     playlistScope,
@@ -336,12 +390,14 @@ export function App() {
     setActiveJob(null);
 
     try {
-      await fetch(`/api/jobs/${jobId}`, { method: 'DELETE' });
+      await fetch(buildApiUrl(`/api/jobs/${jobId}`, apiBaseUrl), {
+        method: 'DELETE',
+      });
     } catch {
       // ignore network error on cancel
     }
     showToast('Download cancelled');
-  }, [activeJob, showToast]);
+  }, [activeJob, apiBaseUrl, showToast]);
 
   const handleResetAfterJob = useCallback(() => {
     eventSourceRef.current?.close();
@@ -389,16 +445,82 @@ export function App() {
           mode={mode}
           resolvedTheme={resolvedTheme}
           palette={palette}
+          apiBaseUrl={apiBaseUrl}
+          serverState={serverState}
+          toolsReady={Boolean(health?.ok)}
+          canInstallPwa={canInstall}
           onChangeMode={setMode}
           onChangePalette={setPalette}
+          onSaveApiBaseUrl={handleSaveApiBaseUrl}
+          onInstallPwa={() => {
+            void promptInstall();
+          }}
         />
 
         <main className="flex-1">
+          {serverState === 'unreachable' && (
+            <div className="mx-auto mt-6 max-w-[640px] px-4 sm:px-0">
+              <div
+                role="status"
+                className="card-elevated border border-[var(--line)] p-5 sm:p-6"
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
+                    style={{ backgroundColor: 'var(--brand-tint)' }}
+                  >
+                    <Server
+                      className="h-5 w-5 text-[var(--brand-text)]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-base font-bold text-[var(--ink)]">
+                      Local downloader server not connected
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--muted)]">
+                      Start ClipFetch locally (<code>npm start</code> or{' '}
+                      <code>npm run dev</code>) so <code>yt-dlp</code> and{' '}
+                      <code>ffmpeg</code> can run on your device, then connect
+                      to{' '}
+                      <code>{apiBaseUrl || 'http://localhost:3001'}</code>.
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                      {apiBaseUrl !== 'http://localhost:3001' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSaveApiBaseUrl('http://localhost:3001')
+                          }
+                          className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--brand)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-deep)] cursor-pointer"
+                        >
+                          Use http://localhost:3001
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void checkHealth(apiBaseUrl)}
+                        disabled={checkingHealth}
+                        className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--bg)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)] disabled:opacity-60 cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`h-4 w-4 ${checkingHealth ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        <span>{checkingHealth ? 'Checking' : 'Retry'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {health && !health.ok && (
             <SystemCheckBanner
               health={health}
               checking={checkingHealth}
-              onRecheck={() => void checkHealth()}
+              onRecheck={() => void checkHealth(apiBaseUrl)}
               onCopied={showToast}
             />
           )}
@@ -424,6 +546,7 @@ export function App() {
                       key="progress-panel"
                       job={activeJob}
                       title={activeJobTitle}
+                      apiBaseUrl={apiBaseUrl}
                       embedded
                       onCancel={() => void handleCancelJob()}
                       onReset={handleResetAfterJob}
