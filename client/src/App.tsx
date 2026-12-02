@@ -9,7 +9,7 @@ import { ProgressPanel } from './components/ProgressPanel';
 import { RecentDownloadsSection } from './components/RecentDownloadsSection';
 import { SystemCheckBanner } from './components/SystemCheckBanner';
 import { Toast } from './components/Toast';
-import { type ServerConnectionState, TopBar } from './components/TopBar';
+import { TopBar } from './components/TopBar';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { useRecentDownloads } from './hooks/useRecentDownloads';
 import { useTheme } from './hooks/useTheme';
@@ -29,6 +29,8 @@ import type {
   SystemHealth,
   VideoQualityLabel,
 } from './types/media';
+
+type ServerConnectionState = 'checking' | 'connected' | 'unreachable';
 
 export function App() {
   const { mode, resolvedTheme, palette, setMode, setPalette } = useTheme();
@@ -474,13 +476,9 @@ export function App() {
           mode={mode}
           resolvedTheme={resolvedTheme}
           palette={palette}
-          apiBaseUrl={apiBaseUrl}
-          serverState={serverState}
-          toolsReady={Boolean(health?.ok)}
           canInstallPwa={canInstall}
           onChangeMode={setMode}
           onChangePalette={setPalette}
-          onSaveApiBaseUrl={handleSaveApiBaseUrl}
           onInstallPwa={() => {
             void promptInstall();
           }}
