@@ -14,11 +14,24 @@ function resolveAllowedOrigin(originHeader: string | undefined): string | null {
     return originHeader || '*';
   }
   if (!originHeader) return null;
+
+  let originHostname = '';
+  try {
+    originHostname = new URL(originHeader).hostname;
+  } catch {
+    return null;
+  }
+
   const allowed = configured
     .split(',')
-    .map((entry) => entry.trim())
+    .map((entry) => entry.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  return allowed.includes(originHeader) ? originHeader : null;
+
+  return allowed.some(
+    (entry) => entry === originHeader || entry === originHostname
+  )
+    ? originHeader
+    : null;
 }
 
 export function createApp(options: AppOptions = {}): Express {

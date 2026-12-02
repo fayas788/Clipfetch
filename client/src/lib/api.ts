@@ -29,10 +29,26 @@ export function normalizeApiBaseUrl(raw: string): string | null {
   }
 }
 
+export function isLocalBrowserHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0';
+}
+
 export function getDefaultApiBaseUrl(): string {
   const envUrl = import.meta.env.VITE_API_BASE_URL;
-  if (typeof envUrl !== 'string') return '';
-  return normalizeApiBaseUrl(envUrl) ?? '';
+  if (typeof envUrl === 'string' && envUrl.trim()) {
+    return normalizeApiBaseUrl(envUrl) ?? '';
+  }
+  return isLocalBrowserHost() ? '' : 'http://localhost:3001';
+}
+
+export function hasStoredApiBaseUrl(): boolean {
+  try {
+    return window.localStorage.getItem(API_URL_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 export function getApiBaseUrl(): string {

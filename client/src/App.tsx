@@ -14,7 +14,13 @@ import { usePwaInstall } from './hooks/usePwaInstall';
 import { useRecentDownloads } from './hooks/useRecentDownloads';
 import { useTheme } from './hooks/useTheme';
 import { type FetchMode, useVideoInfo } from './hooks/useVideoInfo';
-import { buildApiUrl, getApiBaseUrl, saveApiBaseUrl } from './lib/api';
+import {
+  buildApiUrl,
+  getApiBaseUrl,
+  hasStoredApiBaseUrl,
+  isLocalBrowserHost,
+  saveApiBaseUrl,
+} from './lib/api';
 import type {
   AudioPresetId,
   JobProgressPayload,
@@ -101,29 +107,52 @@ export function App() {
 
   useEffect(() => {
     let active = true;
-    fetch(buildApiUrl('/api/health', apiBaseUrl))
-      .then(async (res) => {
+
+    async function fetchHealthAt(baseUrl: string): Promise<SystemHealth | null> {
+      try {
+        const res = await fetch(buildApiUrl('/api/health', baseUrl));
         const contentType = res.headers.get('content-type') ?? '';
         if (res.ok && contentType.includes('application/json')) {
           return (await res.json()) as SystemHealth;
         }
-        return null;
-      })
-      .then((data) => {
+      } catch {
+        // ignore unreachable host
+      }
+      return null;
+    }
+
+    async function verifyConnection() {
+      const data = await fetchHealthAt(apiBaseUrl);
+      if (!active) return;
+
+      if (data) {
+        setHealth(data);
+        setServerState('connected');
+        return;
+      }
+
+      // If running remotely (e.g. Vercel) without a user-saved URL and :3001
+      // is down, fall back to probing :3000 (`npm start`).
+      if (
+        !isLocalBrowserHost() &&
+        !hasStoredApiBaseUrl() &&
+        apiBaseUrl === 'http://localhost:3001'
+      ) {
+        const fallbackData = await fetchHealthAt('http://localhost:3000');
         if (!active) return;
-        if (data) {
-          setHealth(data);
+        if (fallbackData) {
+          setApiBaseUrl('http://localhost:3000');
+          setHealth(fallbackData);
           setServerState('connected');
-        } else {
-          setHealth(null);
-          setServerState('unreachable');
+          return;
         }
-      })
-      .catch(() => {
-        if (!active) return;
-        setHealth(null);
-        setServerState('unreachable');
-      });
+      }
+
+      setHealth(null);
+      setServerState('unreachable');
+    }
+
+    void verifyConnection();
 
     return () => {
       active = false;
@@ -479,11 +508,13 @@ export function App() {
                       Local downloader server not connected
                     </h2>
                     <p className="mt-1 text-sm text-[var(--muted)]">
-                      Start ClipFetch locally (<code>npm start</code> or{' '}
-                      <code>npm run dev</code>) so <code>yt-dlp</code> and{' '}
+                      Start ClipFetch locally (<code>npm run dev</code> for port{' '}
+                      <code>3001</code> or <code>npm start</code> for port{' '}
+                      <code>3000</code>) so <code>yt-dlp</code> and{' '}
                       <code>ffmpeg</code> can run on your device, then connect
-                      to{' '}
-                      <code>{apiBaseUrl || 'http://localhost:3001'}</code>.
+                      to <code>{apiBaseUrl || 'http://localhost:3001'}</code>.
+                      If it is already running, allow Local Network Access in
+                      your browser for this site.
                     </p>
                     <div className="mt-4 flex flex-wrap items-center gap-2.5">
                       {apiBaseUrl !== 'http://localhost:3001' && (
@@ -494,7 +525,18 @@ export function App() {
                           }
                           className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--brand)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-deep)] cursor-pointer"
                         >
-                          Use http://localhost:3001
+                          Use localhost:3001
+                        </button>
+                      )}
+                      {apiBaseUrl !== 'http://localhost:3000' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSaveApiBaseUrl('http://localhost:3000')
+                          }
+                          className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--line)] bg-[var(--bg)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)] cursor-pointer"
+                        >
+                          Use localhost:3000
                         </button>
                       )}
                       <button
